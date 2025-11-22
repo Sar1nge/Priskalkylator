@@ -1,0 +1,201 @@
+﻿<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Movator – Priskalkylator</title>
+  <link rel="stylesheet" href="app.css" />
+  <!-- jsPDF (för PDF-offert) -->
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+</head>
+<body>
+  <!-- Toast-container -->
+  <div id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Toppmeny -->
+  <header class="app-menu">
+    <div class="app-title">Movator – Priskalkylator</div>
+    <div class="menu-right">
+      <button id="menuToggle" class="menu-toggle" aria-expanded="false" aria-haspopup="true">☰</button>
+      <ul id="menuDropdown" class="menu-dropdown" role="menu" aria-label="Meny">
+        <li><button id="menuExportSelectedProfile" class="menu-item" role="menuitem">Exportera vald profil (.json)</button></li>
+        <li><button id="menuImportProfile" class="menu-item" role="menuitem">Importera profil (ersätt/ny)</button></li>
+        <li><button id="menuRestoreDefaults" class="menu-item" role="menuitem">Återläs standardprofiler</button></li>
+      </ul>
+      <!-- Dold file input för import -->
+      <input id="fileImportProfile" type="file" accept="application/json" style="display:none" />
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Profiler (prislistor) -->
+    <section class="section">
+      <h3>Profiler (prislistor)</h3>
+      <p class="note">Standardprofiler är inbäddade och kan återläsas via menyn. Lokala profiler sparas i din webbläsare.</p>
+
+      <div class="grid">
+        <div class="col">
+          <label for="profileSelect">Välj profil</label>
+          <select id="profileSelect"></select>
+        </div>
+        <div class="col">
+          <label for="vatPercent">Moms (%)</label>
+          <input id="vatPercent" type="number" min="0" max="100" step="1" />
+        </div>
+        <div class="col">
+          <label for="customerType">Kundtyp</label>
+          <select id="customerType">
+            <option value="Företag">Företag</option>
+            <option value="Privat">Privat</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="profile-actions">
+        <button id="btnNewLocalProfile" class="btn btn-secondary">Ny lokal profil</button>
+        <button id="btnDuplicateToLocal" class="btn btn-secondary">Duplicera till lokal</button>
+        <button id="btnDeleteLocalProfile" class="btn btn-danger">Ta bort lokal profil</button>
+        <button id="btnSaveProfile" class="btn btn-primary" disabled>Spara profil</button>
+      </div>
+    </section>
+
+    <!-- RUT-inställning -->
+    <section class="section">
+      <h3>RUT-inställning</h3>
+      <div class="grid">
+        <div class="col">
+          <label for="rutSpace">RUT-utrymme kvar (kr)</label>
+          <input id="rutSpace" type="number" min="0" step="1" />
+        </div>
+      </div>
+      <p class="note">Avdrag: 50% av arbetskostnad inkl. moms, begränsat av utrymmet.</p>
+    </section>
+
+    <!-- Uppdrag -->
+    <section class="section">
+      <h3>Uppdrag</h3>
+      <div class="grid">
+        <div class="col"><label for="moverHours">Flyttpersonal (timmar)</label><input id="moverHours" type="number" min="0" step="0.5" /></div>
+        <div class="col"><label for="driverHours">Chaufför (timmar)</label><input id="driverHours" type="number" min="0" step="0.5" /></div>
+        <div class="col"><label for="lightTruckCount">Lätt lastbil (antal)</label><input id="lightTruckCount" type="number" min="0" step="1" /></div>
+        <div class="col"><label for="heavyTruckCount">Tung lastbil (antal)</label><input id="heavyTruckCount" type="number" min="0" step="1" /></div>
+        <div class="col"><label for="serviceVanCount">Servicebil (antal)</label><input id="serviceVanCount" type="number" min="0" step="1" /></div>
+        <div class="col"><label for="packingHours">Packning (timmar)</label><input id="packingHours" type="number" min="0" step="0.5" /></div>
+        <div class="col"><label for="assemblyHours">Montering (timmar)</label><input id="assemblyHours" type="number" min="0" step="0.5" /></div>
+      </div>
+      <div class="actions">
+        <button id="calcPriceBtn" class="btn btn-primary">Beräkna pris</button>
+        <button id="resetTaskBtn" class="btn btn-secondary">Nollställ</button>
+      </div>
+    </section>
+
+    <!-- Uppskatta kubikvolym -->
+    <section class="section">
+      <h3>Uppskatta kubikvolym (m³)</h3>
+      <div class="grid">
+        <div class="col"><label for="areaSqm">Bostadsyta (m²)</label><input id="areaSqm" type="number" min="0" step="1" /></div>
+        <div class="col"><label for="boxCount">Antal lådor</label><input id="boxCount" type="number" min="0" step="1" /></div>
+        <div class="col"><label for="boxCbm">m³ per låda</label><input id="boxCbm" type="number" min="0" step="0.01" /></div>
+        <div class="col"><label for="workstationCount">Antal arbetsplatser</label><input id="workstationCount" type="number" min="0" step="1" /></div>
+        <div class="col"><label for="workstationCbm">m³ per arbetsplats</label><input id="workstationCbm" type="number" min="0" step="0.01" /></div>
+        <div class="col"><label for="lenM">Längd (m)</label><input id="lenM" type="number" min="0" step="0.01" /></div>
+        <div class="col"><label for="widM">Bredd (m)</label><input id="widM" type="number" min="0" step="0.01" /></div>
+        <div class="col"><label for="heiM">Höjd (m)</label><input id="heiM" type="number" min="0" step="0.01" /></div>
+      </div>
+      <div class="actions">
+        <button id="calcCbmBtn" class="btn btn-primary">Beräkna m³</button>
+        <button id="suggestVehicleBtn" class="btn btn-secondary">Föreslå fordon</button>
+      </div>
+      <p class="note">Uppskattad volym: <strong id="estimatedCbm">0 m³</strong></p>
+    </section>
+
+    <!-- Prisinställningar (styrda av profil) -->
+    <section class="section">
+      <h3>Prisinställningar (styrda av profil)</h3>
+      <div class="grid">
+        <div class="col"><label for="rateMover">Flyttpersonal (kr/timme)</label><input id="rateMover" type="number" min="0" step="1" /></div>
+        <div class="col"><label for="rateDriver">Chaufför (kr/timme)</label><input id="rateDriver" type="number" min="0" step="1" /></div>
+        <div class="col"><label for="rateLightTruck">Lätt lastbil (kr/st)</label><input id="rateLightTruck" type="number" min="0" step="1" /></div>
+        <div class="col"><label for="rateHeavyTruck">Tung lastbil (kr/st)</label><input id="rateHeavyTruck" type="number" min="0" step="1" /></div>
+        <div class="col"><label for="rateServiceVan">Servicebil (kr/st)</label><input id="rateServiceVan" type="number" min="0" step="1" /></div>
+        <div class="col"><label for="ratePacking">Packning (kr/timme)</label><input id="ratePacking" type="number" min="0" step="1" /></div>
+        <div class="col"><label for="rateAssembly">Montering (kr/timme)</label><input id="rateAssembly" type="number" min="0" step="1" /></div>
+      </div>
+    </section>
+
+    <!-- Summering -->
+    <section class="section">
+      <h3>Summering</h3>
+      <div class="summary">
+        <p>Total exkl. moms: <strong id="sumExVat">0 kr</strong></p>
+        <p>Moms: <strong id="sumVat">0 kr</strong></p>
+        <p>Total inkl. moms (före RUT): <strong id="sumIncVat">0 kr</strong></p>
+        <p>RUT-underlag (arbetskostnad inkl. moms): <strong id="rutBase">0 kr</strong></p>
+        <p>RUT-avdrag (50%, begränsat av utrymme): <strong id="rutDeduction">0 kr</strong></p>
+        <p>Att betala efter RUT: <strong id="toPayAfterRut">0 kr</strong></p>
+      </div>
+    </section>
+
+    <!-- Offert / Export -->
+    <section class="section">
+      <h3>Offert / Export</h3>
+      <p class="note">Formulärfält borttagna. Menyn hanterar profil-export/import. Knappen nedan skapar PDF.</p>
+      <button id="exportBtn" class="btn btn-primary">Skapa PDF/Offert</button>
+    </section>
+  </main>
+
+  <!-- Modal: Ny/Duplicera lokal profil -->
+  <div id="profileModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="profileModalTitle">Ny lokal profil</h3>
+      </div>
+      <div class="modal-body">
+        <label for="profileNameInput">Profilnamn</label>
+        <input id="profileNameInput" type="text" />
+        <div id="profileError" class="modal-error" aria-live="polite"></div>
+      </div>
+      <div class="modal-actions">
+        <button id="createProfileBtn" class="btn btn-primary">Skapa</button>
+        <button id="cancelProfileBtn" class="btn btn-secondary">Avbryt</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Bekräfta borttagning -->
+  <div id="confirmModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="confirmModalTitle" class="modal-danger">Ta bort lokal profil</h3>
+      </div>
+      <div class="modal-body">
+        <p>Är du säker på att du vill ta bort profilen <strong id="confirmProfileName"></strong>? Detta kan inte ångras.</p>
+      </div>
+      <div class="modal-actions">
+        <button id="confirmDeleteBtn" class="btn btn-danger">Ta bort</button>
+        <button id="cancelDeleteBtn" class="btn btn-secondary">Avbryt</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Diff före sparning -->
+  <div id="diffModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="diffModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="diffModalTitle">Granska ändringar innan sparning</h3>
+      </div>
+      <div class="modal-body">
+        <p>Nedan visas fält som har ändrats i den valda profilen.</p>
+        <div id="diffList" class="diff-list"></div>
+      </div>
+      <div class="modal-actions">
+        <button id="confirmSaveBtn" class="btn btn-primary">Spara ändringar</button>
+        <button id="cancelSaveBtn" class="btn btn-secondary">Avbryt</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- App-script -->
+  <script src="profiles-modal.js"></script>
+</body>
+</html>
